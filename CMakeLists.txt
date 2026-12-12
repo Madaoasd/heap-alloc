@@ -7,12 +7,4 @@ add_executable(
         heap_alloc
         main.c
         heap_alloc.c
-        subscribe_msg.c
-        SingleLinkList.c
-        timer_msg.c
-)
-
-add_executable(
-        single_list
-        SingleLinkList.c
 )
