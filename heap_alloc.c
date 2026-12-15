@@ -163,8 +163,7 @@ int heap_init(heap_t* heap, void* heap_mem, int size)
     heap->origin_size = size;
     heap->real_size = size;
     heap->mem_remained = heap->origin_size;
-    heap->max_used = heap->max_used > (heap->origin_size - heap->mem_remained) ?
-                     heap->max_used : (heap->origin_size - heap->mem_remained);
+    heap->max_used = 0;
 
     init_region->used = 0;
     init_region->size = ((size - overhead) >> 1);
@@ -226,7 +225,13 @@ void* heap_alloc(heap_t* heap, size_t size)
     {
         return NULL;
     }
+
     size = UP_ALIGN(MIN_SIZE, size);
+    if (size >= MAX_HEAP_SIZE)
+    {
+        return NULL;
+    }
+
     uint16_t head = get_head_index(size);
     node_t* find = get_best_fit_node(heap->heap_mem, &(heap->heads[head]), size);
 
@@ -268,15 +273,15 @@ void* heap_alloc(heap_t* heap, size_t size)
 
 void* heap_alloc_nofree(heap_t* heap, size_t size)
 {
-    void *ret;
+    uint8_t *ret;
 
-    tail_t *tail = (tail_t*)(heap->heap_mem + heap->real_size - sizeof(tail_t));
+    tail_t *tail = (tail_t*)(((uint8_t*)heap->heap_mem) + heap->real_size - sizeof(tail_t));
 
     node_t *p_node = GET_NODE_PTR(heap->heap_mem, tail->mem_start);
 
     uint16_t old_head = get_head_index(p_node->size * 2);
 
-    size = UP_ALIGN(size, MIN_SIZE);
+    size = UP_ALIGN(MIN_SIZE, size);
 
     /* 若尾部的内存结点过小或尾部结点已被占用，则直接返回 */
     if (((p_node->size * 2) + overhead) < size
@@ -309,7 +314,7 @@ void* heap_alloc_nofree(heap_t* heap, size_t size)
         add_node(heap->heap_mem, &(heap->heads[new_head]), p_node);
     }
 
-    ret = (void*)(heap->heap_mem + heap->real_size - size);
+    ret = (((uint8_t*)heap->heap_mem) + heap->real_size - size);
 
     heap->real_size -= size;
 
@@ -358,7 +363,7 @@ int heap_free(heap_t* heap, void* p)
     }
     node_t *cur_node = (node_t*)((uint8_t*)p - offset);
 
-    if (check_tail(heap, cur_node) != 0)
+    if ((check_tail(heap, cur_node)) != 0 || (cur_node->used == 0))
     {
         return 1;
     }
